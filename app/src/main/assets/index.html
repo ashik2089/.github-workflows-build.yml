@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0}</style></head><body>
+<title>Calorie khata</title>
+<meta name="claude:search" content="A daily calorie diary in Bangla. Log what you ate from a list of common Bangladeshi foods, log exercise and activity, and see calories in, calories burned and whether you are under or over your daily target. Also shows a seven day chart. Calorie counter, food tracker, diet diary.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: one narrow column on phones, two panels (food, activity) side by side on wide screens. Verdict first, entries second, history last. */
+:root{
+  --bg:#f2f5f0; --surface:#ffffff; --fg:#17231c; --muted:#58695f; --line:#d6dfd8;
+  --accent:#1f6b4a; --accent-fg:#ffffff; --soft:#e3eee6; --good:#1f7a4d; --over:#c2521a; --overbg:#fbebe2; --goodbg:#e1f1e8;
+  --font:"Hind Siliguri","Noto Sans Bengali","Segoe UI",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1612; --surface:#16211b; --fg:#e6efe9; --muted:#93a69b; --line:#2a3a31;
+  --accent:#4fb585; --accent-fg:#08150e; --soft:#1d2c24; --good:#52bf8a; --over:#ef8a52; --overbg:#2c1f17; --goodbg:#14281d; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1612; --surface:#16211b; --fg:#e6efe9; --muted:#93a69b; --line:#2a3a31;
+  --accent:#4fb585; --accent-fg:#08150e; --soft:#1d2c24; --good:#52bf8a; --over:#ef8a52; --overbg:#2c1f17; --goodbg:#14281d; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:16px;line-height:1.5;
+  padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1{font-size:1.6rem;margin:0;line-height:1.2;text-wrap:balance}
+h2{font-size:1.1rem;margin:0 0 12px}
+.num{font-variant-numeric:tabular-nums}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.datebar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button,input,select{font:inherit;color:inherit}
+input,select{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:42px;min-width:0;width:100%}
+button{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 14px;min-height:42px;cursor:pointer}
+button.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:600}
+button:hover{filter:brightness(.97)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.datebar input{width:auto}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.verdict{border-radius:12px;padding:18px 16px;display:grid;gap:4px;background:var(--soft)}
+.verdict.good{background:var(--goodbg)} .verdict.over{background:var(--overbg)}
+.verdict .big{font-size:1.7rem;font-weight:700;line-height:1.25;text-wrap:balance}
+.verdict.good .big{color:var(--good)} .verdict.over .big{color:var(--over)}
+.verdict .sub{color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.stat small{color:var(--muted);display:block}
+.stat b{font-size:1.5rem;font-weight:700}
+.stat span{color:var(--muted);font-size:.85rem;margin-left:4px}
+.meter{height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:10px}
+.meter i{display:block;height:100%;background:var(--good);width:0}
+.meter.over i{background:var(--over)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
+form{display:grid;gap:10px;margin-bottom:14px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:grid;gap:4px;font-size:.88rem;color:var(--muted)}
+.preview{min-height:1.5em;color:var(--muted)}
+.preview b{color:var(--fg)}
+.log{list-style:none;margin:0;padding:0;display:grid;gap:0}
+.log li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:9px 0;border-top:1px solid var(--line)}
+.log li .nm{min-width:0;overflow-wrap:anywhere}
+.log li .nm small{color:var(--muted);display:block}
+.log li .kc{white-space:nowrap;font-weight:600}
+.log .x{min-height:34px;padding:2px 10px;color:var(--muted)}
+.meal{font-size:.8rem;letter-spacing:.04em;color:var(--accent);font-weight:600;margin:12px 0 0}
+.empty{color:var(--muted);margin:0}
+.chart{overflow-x:auto}
+svg text{fill:var(--muted);font-family:var(--font);font-size:11px}
+.note{color:var(--muted);font-size:.85rem;margin:0}
+.bmigrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px}
+.bmihead{display:flex;flex-wrap:wrap;gap:12px;align-items:baseline}
+.bmihead .big{font-size:2.4rem;font-weight:700;line-height:1.1}
+.pill{border-radius:999px;padding:2px 12px;font-weight:600;background:var(--overbg);color:var(--over)}
+.pill.good{background:var(--goodbg);color:var(--good)}
+.scale{position:relative;display:flex;height:12px;border-radius:6px;overflow:hidden;margin:18px 0 8px}
+.scale i{display:block;height:100%}
+.scale .s1{width:17.5%;background:var(--over);opacity:.45}
+.scale .s2{width:22.5%;background:var(--good)}
+.scale .s3{width:10%;background:var(--over);opacity:.65}
+.scale .s4{width:50%;background:var(--over)}
+.scalewrap{position:relative}
+.mark{position:absolute;top:-6px;width:4px;height:24px;margin-left:-2px;border-radius:2px;background:var(--fg);box-shadow:0 0 0 2px var(--surface)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--muted);font-size:.82rem;margin:0 0 12px;padding:0;list-style:none}
+.facts,.tips{margin:0 0 12px;padding-left:1.2em;display:grid;gap:4px}
+.tips li::marker{color:var(--accent)}
+.bmiout h3{font-size:1rem;margin:14px 0 6px}
+.stephead{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-top:8px}
+.stephead h2{margin:0}
+details{border-top:1px solid var(--line);padding:10px 0}
+details:first-of-type{border-top:0;padding-top:0}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+details .tips{margin:8px 0 0}
+.swapsub{color:var(--muted);font-size:.85rem;margin:10px 0 4px;font-weight:600}
+.callout{background:var(--soft);border-radius:10px;padding:12px 14px;margin:0 0 12px}
+.callout b{font-size:1.5rem;font-weight:700}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:no-preference){.meter i{transition:width .3s}}
+</style>
+
+<div class="wrap">
+  <header><h1>ক্যালরি খাতা</h1></header>
+
+  <section class="panel" id="bmiPanel">
+    <h2>ধাপ ১: আপনার BMI ও দিনে কত ক্যালরি খাবেন</h2>
+    <p class="note" style="margin-bottom:12px">যে কারো ওজন ও উচ্চতা দিয়ে হিসাব করা যায়। এই হিসাব ১৮ বছরের বেশি বয়সীদের জন্য।</p>
+    <form id="bmiForm" class="bmigrid">
+      <label>ওজন (কেজি)<input id="bmiW" type="number" min="20" step="0.1" inputmode="decimal"></label>
+      <label>উচ্চতা (সেমি)<input id="bmiCm" type="number" min="100" step="0.5" inputmode="decimal"></label>
+      <label>উচ্চতা (ফুট)<input id="bmiFt" type="number" min="3" max="7" step="1" inputmode="numeric"></label>
+      <label>উচ্চতা (ইঞ্চি)<input id="bmiIn" type="number" min="0" max="11.9" step="0.5" inputmode="decimal"></label>
+      <label>বয়স (বছর)<input id="bmiAge" type="number" min="10" max="100" step="1" inputmode="numeric"></label>
+      <label>লিঙ্গ<select id="bmiSex"><option value="m">পুরুষ</option><option value="f">নারী</option></select></label>
+      <label>দিনে কতটা চলাফেরা<select id="bmiAct"><option value="1.2">প্রায় বসে থাকি</option><option value="1.375">হালকা (সপ্তাহে ১–৩ দিন ব্যায়াম)</option><option value="1.55">মাঝারি (সপ্তাহে ৩–৫ দিন)</option><option value="1.725">বেশি (প্রতিদিন কঠোর পরিশ্রম)</option></select></label>
+    </form>
+    <div id="bmiOut" class="bmiout" aria-live="polite"></div>
+  </section>
+
+  <div class="stephead"><h2>ধাপ ২: সারাদিন যা খেলাম ও যা করলাম</h2>
+    <div class="datebar">
+      <button type="button" id="prev" aria-label="আগের দিন">‹</button>
+      <input type="date" id="datePick" aria-label="তারিখ">
+      <button type="button" id="next" aria-label="পরের দিন">›</button>
+      <button type="button" id="today">আজ</button>
+    </div>
+  </div>
+
+  <section class="stats">
+    <div class="stat"><small>আজ খেলাম</small><b class="num" id="sEat">0</b><span>kcal</span></div>
+    <div class="stat"><small>খরচ হলো</small><b class="num" id="sBurn">0</b><span>kcal</span></div>
+    <div class="stat"><small>নেট (খাওয়া − খরচ)</small><b class="num" id="sNet">0</b><span>kcal</span></div>
+    <div class="stat"><small>দৈনিক লক্ষ্য</small><b class="num" id="sGoal">0</b><span>kcal</span>
+      <div class="meter" id="meter"><i></i></div></div>
+  </section>
+
+  <div class="cols">
+    <section class="panel">
+      <h2>আজ কী কী খেলাম</h2>
+      <form id="foodForm">
+        <label>খাবারের নাম
+          <input id="foodName" list="foodList" placeholder="যেমন: ভাত, ইলিশ, রুটি" autocomplete="off" required>
+          <datalist id="foodList"></datalist>
+        </label>
+        <div class="row">
+          <label>কত পরিমাণ (সংখ্যা)
+            <input id="foodQty" type="number" min="0.25" step="0.25" value="1" inputmode="decimal">
+          </label>
+          <label>কোন বেলা
+            <select id="foodMeal"></select>
+          </label>
+        </div>
+        <label id="customWrap" hidden>তালিকায় নেই। ১ বারের ক্যালরি লিখুন
+          <input id="foodCustom" type="number" min="1" step="1" inputmode="numeric" placeholder="kcal">
+        </label>
+        <div class="preview num" id="foodPreview">খাবার বেছে নিন, ক্যালরি এখানে দেখাবে।</div>
+        <button class="primary" type="submit">খাবার যোগ করুন</button>
+      </form>
+      <div id="foodLog"></div>
+    </section>
+
+    <section class="panel">
+      <h2>আজ কী কী করলাম</h2>
+      <form id="actForm">
+        <label>কাজ বা ব্যায়াম
+          <select id="actSel"></select>
+        </label>
+        <label>কত মিনিট
+          <input id="actMin" type="number" min="1" step="1" value="30" inputmode="numeric">
+        </label>
+        <div class="preview num" id="actPreview"></div>
+        <button class="primary" type="submit">কাজ যোগ করুন</button>
+      </form>
+      <div id="actLog"></div>
+    </section>
+  </div>
+
+  <div class="stephead"><h2>ধাপ ৩: দিনের হিসাব ও পরামর্শ</h2></div>
+
+  <section id="verdict" class="verdict" aria-live="polite"></section>
+
+  <section class="panel" id="advicePanel" hidden>
+    <h2>এখন কী করবেন</h2>
+    <ul class="tips" id="advice"></ul>
+  </section>
+
+  <section class="panel" id="swapPanel" hidden>
+    <h2 id="swapTitle">ক্যালরি কমানো ও বাড়ানোর উপায়</h2>
+    <div id="swapBody"></div>
+  </section>
+
+  <section class="panel">
+    <h2>শেষ ৭ দিন: লক্ষ্যের চেয়ে কম বা বেশি</h2>
+    <div class="chart" id="chart"></div>
+    <p class="note">সবুজ দাগ মানে লক্ষ্যের চেয়ে কম খেয়েছেন, কমলা দাগ মানে বেশি।</p>
+  </section>
+</div>
+
+<script>
+const KEY="calorie-khata-v1";
+/* [name with one serving, kcal per serving] */
+const FOODS=[
+["ভাত (১ প্লেট, ২০০ গ্রাম)",260],["পান্তা ভাত (১ প্লেট)",230],["খিচুড়ি (১ প্লেট)",350],["পোলাও (১ প্লেট)",380],
+["রুটি (১টি)",100],["পরোটা (১টি)",260],["লুচি (১টি)",100],["নান বা তন্দুরি রুটি (১টি)",290],
+["মুড়ি (১ বাটি, ৩০ গ্রাম)",115],["চিড়া (১ বাটি, ৪০ গ্রাম)",140],["খই (১ মুঠো)",80],["সুজির হালুয়া (১ বাটি)",250],
+["মসুর ডাল (১ বাটি)",150],["মুগ ডাল (১ বাটি)",140],["ছোলার ডাল (১ বাটি)",170],["ডালের বড়া (১টি)",60],
+["ইলিশ মাছ (১ টুকরা)",200],["রুই বা কাতলা (১ টুকরা)",120],["তেলাপিয়া বা পাঙ্গাস (১ টুকরা)",130],["ছোট মাছ (১ বাটি)",90],["চিংড়ি (১ বাটি)",110],["শুঁটকি ভর্তা (১ চামচ)",50],
+["মুরগির কারি (১ পিস)",190],["গরুর ভুনা (১ বাটি)",280],["খাসির মাংস (১ বাটি)",260],["কলিজা ভুনা (১ বাটি)",200],["শিক কাবাব (১টি)",140],["ফ্রাইড চিকেন (১ পিস)",250],
+["ডিম সিদ্ধ (১টি)",78],["ডিম ভাজি বা অমলেট (১টি)",120],
+["আলু ভর্তা (১ বাটি)",120],["আলু ভাজি (১ বাটি)",160],["সবজি তরকারি (১ বাটি)",100],["শাক ভাজি (১ বাটি)",80],["বেগুন ভর্তা (১ বাটি)",90],["লাউ বা পটল তরকারি (১ বাটি)",80],["চটপটি (১ প্লেট)",250],
+["কাচ্চি বিরিয়ানি (১ প্লেট)",650],["তেহারি (১ প্লেট)",550],["হালিম (১ বাটি)",320],["মোরগ পোলাও (১ প্লেট)",600],
+["সিঙ্গারা (১টি)",200],["সমুচা (১টি)",150],["পেঁয়াজু (১টি)",45],["বেগুনি (১টি)",70],["আলুর চপ (১টি)",120],["ঝালমুড়ি (১ ঠোঙ্গা)",200],["ফুচকা (৬টি)",250],
+["নুডলস (১ প্যাকেট)",350],["বার্গার (১টি)",450],["ফ্রেঞ্চ ফ্রাই (১ মাঝারি)",320],["স্যান্ডউইচ (১টি)",300],["পিৎজা (১ স্লাইস)",285],
+["দুধ (১ গ্লাস)",150],["দই (১ বাটি)",100],["মিষ্টি দই (১ বাটি)",150],["ঘোল (১ গ্লাস)",60],["ঘি (১ চা চামচ)",45],
+["রসগোল্লা (১টি)",120],["সন্দেশ (১টি)",80],["গুলাব জামুন (১টি)",150],["জিলাপি (১টি)",100],["পায়েস (১ বাটি)",250],["ফিরনি (১ বাটি)",200],["নারকেল নাড়ু (১টি)",120],["কেক (১ স্লাইস)",250],["বিস্কুট (১টি)",40],
+["কলা (১টি)",90],["আম (১টি, মাঝারি)",150],["কাঁঠাল (৫ কোয়া)",150],["পেয়ারা (১টি)",60],["আপেল (১টি)",80],["লিচু (৫টি)",35],["তরমুজ (১ টুকরা)",45],["পাকা পেঁপে (১ বাটি)",60],["কমলা বা মাল্টা (১টি)",60],["খেজুর (১টি)",25],["চিনাবাদাম (১ মুঠো)",170],
+["চা, দুধ-চিনি (১ কাপ)",50],["লাল চা, চিনিসহ (১ কাপ)",30],["কফি, দুধ-চিনি (১ কাপ)",80],["ডাবের পানি (১টি)",45],["আখের রস (১ গ্লাস)",180],["লাচ্ছি বা বোরহানি (১ গ্লাস)",200],["কোলা বা সফট ড্রিংক (১ ক্যান)",140],["ফলের জুস (১ গ্লাস)",120],["তেঁতুলের শরবত (১ গ্লাস)",110]
+];
+/* [name, kcal per minute at 70 kg] */
+const ACTS=[
+["ধীরে হাঁটা",3.5],["দ্রুত হাঁটা",5],["দৌড়",10],["সাইকেল চালানো",7],["সাঁতার",8],["ক্রিকেট খেলা",5],["ফুটবল খেলা",9],["ব্যাডমিন্টন",6],["বাস্কেটবল",8],["সিঁড়ি ওঠা",8],["জিম বা ওজন তোলা",6],["যোগব্যায়াম",3],["ঘরের কাজ",3.5],["বাগান বা জমির কাজ",5]
+];
+const MEALS=[["sokal","সকাল"],["dupur","দুপুর"],["bikel","বিকেল"],["rat","রাত"]];
+const $=s=>document.querySelector(s);
+const FOODMAP=new Map(FOODS);
+
+let store={goal:2000,weight:70,days:{}};
+try{const r=localStorage.getItem(KEY);if(r){const p=JSON.parse(r);if(p&&typeof p==="object")store=Object.assign(store,p)}}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}}
+
+const pad=n=>String(n).padStart(2,"0");
+const ds=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const parse=s=>{const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c)};
+const shift=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ds(d)};
+let cur=ds(new Date());
+
+const getDay=d=>store.days[d]||{foods:[],acts:[]};
+const sum=a=>a.reduce((t,x)=>t+x.kcal,0);
+const totals=d=>{const x=getDay(d);return{eat:sum(x.foods),burn:sum(x.acts),n:x.foods.length+x.acts.length}};
+const fmt=n=>Math.round(n).toLocaleString("en-US");
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+function ensureDay(d){if(!store.days[d])store.days[d]={foods:[],acts:[]};return store.days[d]}
+
+function render(){
+  $("#datePick").value=cur;
+  const t=totals(cur),goal=store.goal,net=t.eat-t.burn,diff=net-goal;
+  $("#sEat").textContent=fmt(t.eat);$("#sBurn").textContent=fmt(t.burn);
+  $("#sNet").textContent=fmt(net);$("#sGoal").textContent=fmt(goal);
+  const v=$("#verdict");
+  if(!t.n){
+    v.className="verdict";
+    v.innerHTML='<div class="big">এই দিনের খাতা এখনও খালি</div><div class="sub">নিচে খাবার ও কাজ যোগ করুন, শেষে হিসাব এখানে দেখাবে।</div>';
+  }else if(diff<=0){
+    v.className="verdict good";
+    v.innerHTML='<div class="big num">লক্ষ্যের চেয়ে '+fmt(-diff)+' ক্যালরি কম হলো</div><div class="sub num">খেয়েছেন '+fmt(t.eat)+', খরচ করেছেন '+fmt(t.burn)+', নেট '+fmt(net)+', লক্ষ্য '+fmt(goal)+'। আরও '+fmt(-diff)+' ক্যালরি খাওয়ার জায়গা আছে।</div>';
+  }else{
+    v.className="verdict over";
+    v.innerHTML='<div class="big num">লক্ষ্যের চেয়ে '+fmt(diff)+' ক্যালরি বেশি হলো</div><div class="sub num">খেয়েছেন '+fmt(t.eat)+', খরচ করেছেন '+fmt(t.burn)+', নেট '+fmt(net)+', লক্ষ্য '+fmt(goal)+'। প্রায় '+fmt(diff/5)+' মিনিট দ্রুত হাঁটলে সমান হবে।</div>';
+  }
+  const pct=Math.min(100,Math.max(0,net/goal*100));
+  const m=$("#meter");m.className="meter"+(diff>0?" over":"");m.firstElementChild.style.width=pct+"%";
+  renderLogs();renderChart();renderAdvice(t,diff,net);
+}
+
+function item(kind,e,main,sub){
+  const li=document.createElement("li");
+  li.innerHTML='<div class="nm"></div><div class="kc num"></div><button type="button" class="x" aria-label="মুছুন">✕</button>';
+  li.querySelector(".nm").textContent=main;
+  if(sub){const s=document.createElement("small");s.textContent=sub;li.querySelector(".nm").appendChild(s)}
+  li.querySelector(".kc").textContent=(kind==="f"?"+":"−")+fmt(e.kcal);
+  li.querySelector(".x").onclick=()=>{
+    const d=ensureDay(cur);
+    if(kind==="f")d.foods=d.foods.filter(x=>x.id!==e.id);else d.acts=d.acts.filter(x=>x.id!==e.id);
+    save();render();
+  };
+  return li;
+}
+function renderLogs(){
+  const d=getDay(cur),fl=$("#foodLog"),al=$("#actLog");
+  fl.innerHTML="";al.innerHTML="";
+  if(!d.foods.length){fl.innerHTML='<p class="empty">এখনও কিছু যোগ করা হয়নি।</p>'}
+  MEALS.forEach(([k,label])=>{
+    const rows=d.foods.filter(f=>f.meal===k);
+    if(!rows.length)return;
+    const h=document.createElement("p");h.className="meal";h.textContent=label+" · "+fmt(sum(rows))+" kcal";fl.appendChild(h);
+    const ul=document.createElement("ul");ul.className="log";
+    rows.forEach(f=>ul.appendChild(item("f",f,f.name,f.qty!==1?"পরিমাণ × "+f.qty:"")));
+    fl.appendChild(ul);
+  });
+  if(!d.acts.length){al.innerHTML='<p class="empty">এখনও কিছু যোগ করা হয়নি।</p>';return}
+  const ul=document.createElement("ul");ul.className="log";
+  d.acts.forEach(a=>ul.appendChild(item("a",a,a.name,a.min+" মিনিট")));
+  al.appendChild(ul);
+}
+
+/* chart: last 7 days, value = net - goal; up = over, down = under */
+function renderChart(){
+  const days=[];for(let i=6;i>=0;i--)days.push(shift(cur,-i));
+  const vals=days.map(d=>{const t=totals(d);return t.n?t.eat-t.burn-store.goal:null});
+  const maxAbs=Math.max(200,...vals.filter(v=>v!==null).map(Math.abs));
+  const lim=Math.ceil(maxAbs/100)*100;
+  const W=340,H=170,top=14,bot=26,left=8,right=8,mid=top+(H-top-bot)/2,half=(H-top-bot)/2;
+  const bw=(W-left-right)/7;
+  let s='<svg viewBox="0 0 '+W+' '+H+'" width="100%" style="max-width:560px;min-width:300px" role="img" aria-label="শেষ ৭ দিনের হিসাব">';
+  s+='<line x1="'+left+'" x2="'+(W-right)+'" y1="'+mid+'" y2="'+mid+'" stroke="var(--line)" stroke-width="1.5"/>';
+  days.forEach((d,i)=>{
+    const cx=left+bw*i+bw/2,v=vals[i];
+    const wd=parse(d).toLocaleDateString("bn-BD",{weekday:"short"});
+    s+='<text x="'+cx+'" y="'+(H-8)+'" text-anchor="middle"'+(d===cur?' style="font-weight:700;fill:var(--fg)"':'')+'>'+wd+'</text>';
+    if(v===null){s+='<circle cx="'+cx+'" cy="'+mid+'" r="2.5" fill="var(--line)"/>';return}
+    const h=Math.max(2,Math.abs(v)/lim*half),y=v>0?mid-h:mid,col=v>0?"var(--over)":"var(--good)";
+    s+='<rect x="'+(cx-bw*0.28)+'" y="'+y+'" width="'+(bw*0.56)+'" height="'+h+'" rx="3" fill="'+col+'"/>';
+    const ty=v>0?y-4:y+h+11;
+    s+='<text x="'+cx+'" y="'+ty+'" text-anchor="middle" style="fill:var(--fg)">'+(v>0?"+":"−")+fmt(Math.abs(v))+'</text>';
+  });
+  s+='</svg>';
+  $("#chart").innerHTML=s;
+}
+
+/* food form */
+FOODS.forEach(([n])=>{const o=document.createElement("option");o.value=n;$("#foodList").appendChild(o)});
+MEALS.forEach(([k,l])=>{const o=document.createElement("option");o.value=k;o.textContent=l;$("#foodMeal").appendChild(o)});
+(()=>{const h=new Date().getHours();$("#foodMeal").value=h<11?"sokal":h<15?"dupur":h<18?"bikel":"rat"})();
+function foodKcal(){
+  const name=$("#foodName").value.trim(),qty=parseFloat($("#foodQty").value)||0;
+  const known=FOODMAP.has(name);
+  $("#customWrap").hidden=known||!name;
+  const per=known?FOODMAP.get(name):(parseFloat($("#foodCustom").value)||0);
+  return{name,qty,per,total:Math.round(per*qty),known};
+}
+function foodPreview(){
+  const f=foodKcal(),p=$("#foodPreview");
+  p.innerHTML=f.name&&f.total?'মোট <b>'+fmt(f.total)+'</b> kcal ('+fmt(f.per)+' × '+f.qty+')':'খাবার বেছে নিন, ক্যালরি এখানে দেখাবে।';
+}
+["foodName","foodQty","foodCustom"].forEach(id=>$("#"+id).addEventListener("input",foodPreview));
+$("#foodForm").addEventListener("submit",e=>{
+  e.preventDefault();
+  const f=foodKcal();
+  if(!f.name||!f.total){$("#foodPreview").textContent="নাম ও ক্যালরি দুটোই দিন।";return}
+  ensureDay(cur).foods.push({id:uid(),name:f.name.replace(/\s*\(.*\)\s*$/,""),qty:f.qty,kcal:f.total,meal:$("#foodMeal").value});
+  save();$("#foodName").value="";$("#foodQty").value="1";$("#foodCustom").value="";foodPreview();render();
+});
+
+/* activity form */
+ACTS.forEach(([n,r],i)=>{const o=document.createElement("option");o.value=i;o.textContent=n+" (প্রতি মিনিটে ≈ "+(r*store.weight/70).toFixed(1)+" kcal)";$("#actSel").appendChild(o)});
+function actKcal(){const r=ACTS[+$("#actSel").value][1],m=parseFloat($("#actMin").value)||0;return Math.round(r*store.weight/70*m)}
+function actPreview(){const k=actKcal();$("#actPreview").innerHTML=k?'খরচ হবে <b>'+fmt(k)+'</b> kcal':''}
+function refreshActLabels(){[...$("#actSel").options].forEach((o,i)=>{o.textContent=ACTS[i][0]+" (প্রতি মিনিটে ≈ "+(ACTS[i][1]*store.weight/70).toFixed(1)+" kcal)"});actPreview()}
+["actSel","actMin"].forEach(id=>$("#"+id).addEventListener("input",actPreview));
+$("#actForm").addEventListener("submit",e=>{
+  e.preventDefault();
+  const k=actKcal(),m=parseFloat($("#actMin").value)||0;
+  if(!k)return;
+  ensureDay(cur).acts.push({id:uid(),name:ACTS[+$("#actSel").value][0],min:m,kcal:k});
+  save();render();
+});
+
+/* settings */
+
+/* date nav */
+$("#prev").onclick=()=>{cur=shift(cur,-1);render()};
+$("#next").onclick=()=>{cur=shift(cur,1);render()};
+$("#today").onclick=()=>{cur=ds(new Date());render()};
+$("#datePick").addEventListener("change",e=>{if(e.target.value){cur=e.target.value;render()}});
+
+function renderAdvice(t,diff,net){
+  const p=$("#advicePanel"),ul=$("#advice");
+  if(!t.n){p.hidden=true;$("#swapPanel").hidden=true;return}
+  p.hidden=false;
+  const d=getDay(cur),tips=[];
+  const rate=5*store.weight/70,walk=m=>Math.ceil(m/rate/5)*5;
+  const top=d.foods.slice().sort((a,b)=>b.kcal-a.kcal)[0];
+  const floor=B.sex==="m"?1500:1200;
+  if(diff>150){
+    tips.push("আজ লক্ষ্যের চেয়ে "+fmt(diff)+" ক্যালরি বেশি হয়েছে। প্রায় "+walk(diff)+" মিনিট দ্রুত হাঁটলে সমান হবে।");
+    if(top)tips.push("আজ সবচেয়ে বেশি ক্যালরি এসেছে "+top.name+" থেকে ("+fmt(top.kcal)+" kcal)। কাল এটি কম বা ছোট পরিমাণে নিন।");
+    tips.push("কাল ভাত কিছুটা কম, সবজি ও ডাল বেশি রাখুন এবং ভাজাপোড়া, মিষ্টি ও কোমল পানীয় এড়িয়ে চলুন।");
+    if(bmiKind==="low")tips.push("আপনার ওজন বাড়ানো দরকার, তাই বেশি ক্যালরি নিলেও চিনি-তেলের বদলে দুধ, ডিম, ডাল ও বাদাম থেকে নিন।");
+  }else if(diff<-150){
+    tips.push("আজ লক্ষ্যের চেয়ে "+fmt(-diff)+" ক্যালরি কম হয়েছে।");
+    if(bmiKind==="high"){
+      tips.push("ওজন কমানোর জন্য এটা ভালো। এমন দিন চললে সপ্তাহে প্রায় "+Math.max(0,(bmiTdee-net)*7/7700).toFixed(1)+" কেজি কমতে পারে।");
+      if(t.eat<floor)tips.push("তবে আজ মোট খাওয়া "+fmt(t.eat)+" kcal, যা "+fmt(floor)+"-এর নিচে। এত কম খেলে দুর্বলতা ও মাথা ঘোরা হতে পারে, কাল একটু বেশি খান।");
+    }else if(bmiKind==="low"){
+      tips.push("ওজন বাড়াতে আরও প্রায় "+fmt(-diff)+" ক্যালরি দরকার ছিল। যেমন এক গ্লাস দুধ (১৫০), দুটি কলা (১৮০), এক মুঠো বাদাম (১৭০) বা দুটি ডিম (১৫৬)।");
+    }else{
+      tips.push("BMI ধরে রাখতে এতটা কম খাওয়া ঠিক না, রোজ এমন হলে ওজন কমে যেতে পারে। এক গ্লাস দুধ ও একটি কলা যোগ করতে পারেন।");
+    }
+  }else{
+    tips.push("আজ লক্ষ্যের একদম কাছাকাছি ছিলেন। কাল একই রকম রাখুন।");
+  }
+  if(!t.burn)tips.push("আজ কোনো কাজ বা ব্যায়াম লেখা হয়নি। অন্তত ৩০ মিনিট হাঁটার চেষ্টা করুন।");
+  tips.push("দিনে ২ থেকে ৩ লিটার পানি খেয়েছেন কি না মিলিয়ে নিন, আর রাতে ৭ থেকে ৮ ঘণ্টা ঘুমান।");
+  ul.innerHTML=tips.map(x=>"<li>"+x+"</li>").join("");
+  /* how to cut extra calories or build up low calories */
+  const ul2=a=>'<ul class="tips">'+a.map(x=>"<li>"+x+"</li>").join("")+"</ul>";
+  const k30=r=>fmt(r*store.weight/70*30);
+  const reduce=[
+    "ভাত এক প্লেটের বদলে আধা প্লেট নিয়ে সবজি ও ডাল বাড়ান: প্রায় ১৩০ কম।",
+    "পরোটা বা লুচির বদলে রুটি: প্রতিটিতে প্রায় ১৬০ কম।",
+    "বিকেলে সিঙ্গারা, পুরি বা চপের বদলে সিদ্ধ ডিম (৭৮) বা এক মুঠো মুড়ি: প্রায় ১০০ থেকে ১৫০ কম।",
+    "কোলা বা জুসের বদলে পানি বা ডাবের পানি (৪৫): প্রায় ৯৫ থেকে ১০০ কম। চায়ে চিনি বাদ দিলে কাপে ২০ থেকে ৫০ কম।",
+    "বিরিয়ানি বা তেহারি আধা প্লেট নিয়ে সঙ্গে শসা-টমেটোর সালাদ: প্রায় ৩০০ কম।",
+    "ভুনার বদলে ঝোল, ভাজার বদলে সিদ্ধ বা ভর্তা, ডিম ভাজির বদলে সিদ্ধ: তেল কমে, ক্যালরিও কমে।",
+    "মিষ্টির বদলে একটি ফল, যেমন পেয়ারা (৬০) বা আপেল (৮০)।",
+    "ধীরে খান, ছোট প্লেটে নিন, খাওয়ার আগে এক গ্লাস পানি খান এবং রাতের খাবার ঘুমের ২ থেকে ৩ ঘণ্টা আগে সেরে ফেলুন।",
+    "খরচ বাড়ান: ৩০ মিনিট দ্রুত হাঁটা ≈ "+k30(5)+" kcal, সাইকেল ≈ "+k30(7)+" kcal, দৌড় ≈ "+k30(10)+" kcal।"
+  ];
+  const enrich=[
+    "ভাতের সঙ্গে এক চামচ ঘি (+৪৫) বা একটি ডিম (+৭৮) যোগ করুন।",
+    "এক গ্লাস দুধ (+১৫০), একটি কলা (+৯০), এক মুঠো চিনাবাদাম (+১৭০) বা এক বাটি দই (+১০০) নাস্তায় রাখুন।",
+    "চিড়া-দুধ-কলা, খিচুড়ির সঙ্গে ডিম, বা রুটির সঙ্গে ডিম ও ডাল: সহজে ৩০০ থেকে ৪০০ ক্যালরি আসে।",
+    "তিন বেলার সঙ্গে দুই বার ছোট নাস্তা রাখুন, যেমন মুড়ি-বাদাম বা ডিম-রুটি।",
+    "মাছ, মাংস, ডিম ও ডাল থেকে প্রোটিন নিন। ইলিশ বা খাসির মাংস ক্যালরি বেশি দেয়।",
+    "খাওয়ার ঠিক আগে বেশি পানি বা চা না খেয়ে খাওয়ার পরে খান, তাহলে পেট ভরে খাবার কম যায় না।",
+    "চিনি, ভাজাপোড়া আর কোমল পানীয় দিয়ে ক্যালরি না বাড়িয়ে পুষ্টিকর খাবার দিয়ে বাড়ান।",
+    "সপ্তাহে ২ থেকে ৩ দিন পেশির ব্যায়াম করুন, তাহলে বাড়তি ওজন পেশি হয়ে জমবে।"
+  ];
+  const redOpen=diff>150||(diff>=-150&&bmiKind!=="low"),enOpen=diff<-150||(diff>=-150&&bmiKind==="low");
+  const blk=(title,body,open)=>"<details"+(open?" open":"")+"><summary>"+title+"</summary>"+body+"</details>";
+  $("#swapTitle").textContent=diff>150?"বেশি ক্যালরি কীভাবে কমাবেন":diff<-150?"কম ক্যালরি কীভাবে বাড়াবেন":"ক্যালরি কমানো ও বাড়ানোর উপায়";
+  $("#swapBody").innerHTML=blk(diff>150?"আজকের "+fmt(diff)+" ক্যালরি বেশি কমানোর উপায়":"ক্যালরি কমানোর উপায়",ul2(reduce),redOpen)+blk(diff<-150?"আজকের "+fmt(-diff)+" ক্যালরি কম পূরণের উপায়":"ক্যালরি বাড়ানোর উপায়",ul2(enrich),enOpen);
+  $("#swapPanel").hidden=false;
+}
+
+/* BMI */
+const B=store.bmi=Object.assign({w:store.weight,cm:165,age:30,sex:"m",act:"1.375"},store.bmi||{});
+function bmiFill(skip){
+  if(skip!=="bmiW")$("#bmiW").value=B.w;
+  if(skip!=="bmiCm")$("#bmiCm").value=B.cm;
+  if(skip!=="bmiFt"&&skip!=="bmiIn"){const inch=B.cm/2.54;$("#bmiFt").value=Math.floor(inch/12);$("#bmiIn").value=Math.round((inch%12)*2)/2}
+  $("#bmiAge").value=B.age;$("#bmiSex").value=B.sex;$("#bmiAct").value=B.act;
+}
+const CATS=[
+  {max:18.5,name:"কম ওজন",good:false},
+  {max:23,name:"স্বাভাবিক",good:true},
+  {max:25,name:"অতিরিক্ত ওজন",good:false},
+  {max:99,name:"স্থূলতা",good:false}
+];
+const TIPS={
+  low:["দিনে লক্ষ্য ক্যালরি অনুযায়ী খান, রোজ প্রায় ৪০০ ক্যালরি বেশি।","তিন বেলার সঙ্গে দুই বার নাস্তা: ডিম, দুধ, দই, কলা, বাদাম, চিড়া-দুধ।","ডাল, মাছ, মাংস ও ডিম থেকে প্রোটিন নিন। ভাতে অল্প ঘি বা তেল বাড়ালে ক্যালরি বাড়ে।","সপ্তাহে ২ থেকে ৩ দিন পেশির ব্যায়াম করুন, তাহলে বাড়তি ওজন চর্বি না হয়ে পেশি হবে।","কারণ ছাড়া ওজন কমলে বা খিদে না লাগলে ডাক্তার দেখান।"],
+  ok:["দিনের ক্যালরি লক্ষ্যের কাছাকাছি রাখুন এবং খাতায় লিখে মিলিয়ে দেখুন।","সপ্তাহে অন্তত ১৫০ মিনিট দ্রুত হাঁটা বা সমান ব্যায়াম করুন, সঙ্গে ২ দিন পেশির ব্যায়াম।","প্লেটের অর্ধেক সবজি, এক-চতুর্থাংশ ভাত বা রুটি, বাকিটা ডাল, মাছ, ডিম বা মাংস রাখুন।","ভাজাপোড়া, মিষ্টি, চিনিসহ চা ও কোমল পানীয় অল্প খান।","রোজ ৭ থেকে ৮ ঘণ্টা ঘুমান এবং দিনে ২ থেকে ৩ লিটার পানি খান।","সপ্তাহে একবার একই সময়ে ওজন মাপুন। ২ কেজির বেশি বাড়লে খাবার বা চলাফেরা ঠিক করুন।"],
+  high:["দিনে লক্ষ্য ক্যালরির বেশি খাবেন না, এতে রোজ প্রায় ৫০০ ক্যালরি কম পড়বে।","ভাত প্রায় এক-তৃতীয়াংশ কমিয়ে সবজি ও ডাল বাড়ান।","চিনিসহ চা, কোমল পানীয়, জুস, সিঙ্গারা, পুরি, পরোটা ও মিষ্টি কমান।","রোজ ৩০ থেকে ৪৫ মিনিট দ্রুত হাঁটুন বা সাইকেল চালান। খাতায় যোগ করলে খরচ মিলে যাবে।","ধীরে খান এবং রাতে দেরিতে বা শোয়ার ঠিক আগে খাবেন না।","সপ্তাহে ০.৫ কেজির বেশি কমানোর চেষ্টা করবেন না। BMI ৩০-এর বেশি হলে বা ডায়াবেটিস, উচ্চ রক্তচাপ থাকলে ডাক্তার বা পুষ্টিবিদের পরামর্শ নিন।"]
+};
+let bmiGoal=0,bmiKind="ok",bmiTdee=0;
+function bmiCalc(){
+  const w=B.w,cm=B.cm,age=B.age,o=$("#bmiOut");
+  if(!(w>=20&&cm>=100)){o.innerHTML='<p class="empty">ওজন ও উচ্চতা দিন।</p>';return}
+  const m=cm/100,bmi=w/(m*m);
+  const cat=CATS.find(c=>bmi<c.max);
+  const lo=18.5*m*m,hi=22.9*m*m;
+  const bmr=10*w+6.25*cm-5*age+(B.sex==="m"?5:-161);
+  const tdee=bmr*parseFloat(B.act);
+  const floor=B.sex==="m"?1500:1200;
+  const kind=bmi<18.5?"low":bmi<23?"ok":"high";
+  let goalCal=kind==="low"?tdee+400:kind==="high"?Math.max(tdee-500,floor):tdee;
+  goalCal=Math.round(goalCal/50)*50;bmiGoal=goalCal;bmiKind=kind;bmiTdee=tdee;store.goal=goalCal;save();
+  const pos=Math.min(100,Math.max(0,(bmi-15)/20*100));
+  let h='<div class="bmihead"><span class="big num">'+bmi.toFixed(1)+'</span><span class="pill'+(cat.good?' good':'')+'">'+cat.name+'</span></div>';
+  h+='<div class="scalewrap"><div class="scale"><i class="s1"></i><i class="s2"></i><i class="s3"></i><i class="s4"></i></div><div class="mark" style="left:'+pos+'%"></div></div>';
+  h+='<ul class="legend num"><li>কম ওজন: ১৮.৫-এর নিচে</li><li>স্বাভাবিক: ১৮.৫ থেকে ২২.৯</li><li>অতিরিক্ত: ২৩ থেকে ২৪.৯</li><li>স্থূলতা: ২৫ বা বেশি</li></ul>';
+  const lab=kind==="ok"?"ওজন ও BMI ধরে রাখতে":kind==="high"?"ওজন কমাতে (সপ্তাহে প্রায় ০.৫ কেজি)":"ওজন বাড়াতে";
+  h+='<div class="callout">'+lab+' আপনার দিনে খাওয়া উচিত প্রায় <b class="num">'+fmt(goalCal)+' kcal</b>। দিনের শেষে নেট ক্যালরি (খাওয়া − খরচ) এর কাছাকাছি রাখুন'+(kind==="high"?', বেশি হলে ওজন কমবে না':kind==="low"?', কম হলে ওজন বাড়বে না':'')+'।</div>';
+  h+='<ul class="facts num"><li>এই উচ্চতায় স্বাভাবিক ওজন: <b>'+lo.toFixed(1)+' থেকে '+hi.toFixed(1)+' কেজি</b></li>';
+  if(w>hi)h+='<li>স্বাভাবিক সীমায় যেতে কমাতে হবে প্রায় <b>'+(w-hi).toFixed(1)+' কেজি</b>। সপ্তাহে ০.৫ কেজি হারে প্রায় '+Math.ceil((w-hi)/0.5)+' সপ্তাহ লাগবে।</li>';
+  else if(w<lo)h+='<li>স্বাভাবিক সীমায় যেতে বাড়াতে হবে প্রায় <b>'+(lo-w).toFixed(1)+' কেজি</b>। সপ্তাহে ০.৩ থেকে ০.৫ কেজি হারে প্রায় '+Math.ceil((lo-w)/0.4)+' সপ্তাহ লাগবে।</li>';
+  else h+='<li>আপনি স্বাভাবিক সীমার মধ্যেই আছেন।</li>';
+  h+='<li>বিশ্রামে শরীরের লাগে প্রায় '+fmt(bmr)+' kcal, চলাফেরাসহ ওজন একই রাখতে লাগে প্রায় <b>'+fmt(tdee)+' kcal</b></li>';
+  h+='<li>'+(kind==="ok"?"BMI ধরে রাখতে":kind==="high"?"ওজন কমাতে":"ওজন বাড়াতে")+' দিনে খাওয়ার লক্ষ্য: <b>'+fmt(goalCal)+' kcal</b></li></ul>';
+  h+='<h3>'+(kind==="ok"?"BMI ধরে রাখতে কী করবেন":kind==="high"?"স্বাভাবিক BMI-তে ফিরতে কী করবেন":"স্বাভাবিক BMI-তে ফিরতে কী করবেন")+'</h3>';
+  h+='<ul class="tips">'+TIPS[kind].map(t=>'<li>'+t+'</li>').join('')+'</ul>';
+  h+='<p class="note">এখানে দক্ষিণ এশীয়দের জন্য WHO এশিয়া-প্রশান্ত মানদণ্ড ধরা হয়েছে, যেখানে BMI ২৩ থেকে ঝুঁকি শুরু। গর্ভবতী নারী, খেলোয়াড় ও রোগীর ক্ষেত্রে BMI পুরো ছবি দেয় না। ক্যালরির হিসাব অনুমান, প্রয়োজনে ডাক্তার বা পুষ্টিবিদের সঙ্গে কথা বলুন।'+(age<18?' বয়স ১৮-র কম হলে এই ফল নির্ভরযোগ্য নয়, শিশু ও কিশোরদের জন্য বয়স অনুযায়ী আলাদা চার্ট লাগে।':'')+'</p>';
+  o.innerHTML=h;render();
+}
+function bmiRead(e){
+  const id=e.target.id;
+  if(id==="bmiW"){B.w=parseFloat(e.target.value)||0;if(B.w>=20){store.weight=B.w;refreshActLabels()}}
+  if(id==="bmiCm")B.cm=parseFloat(e.target.value)||0;
+  if(id==="bmiFt"||id==="bmiIn"){B.cm=Math.round(((parseFloat($("#bmiFt").value)||0)*12+(parseFloat($("#bmiIn").value)||0))*2.54*2)/2}
+  if(id==="bmiAge")B.age=parseFloat(e.target.value)||0;
+  if(id==="bmiSex")B.sex=e.target.value;
+  if(id==="bmiAct")B.act=e.target.value;
+  save();bmiFill(id);bmiCalc();
+}
+$("#bmiForm").addEventListener("input",bmiRead);
+$("#bmiForm").addEventListener("change",bmiRead);
+bmiFill();bmiCalc();
+
+refreshActLabels();foodPreview();render();
+</script>
+
+</body></html>
